@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Motorbike HMI - Map</title>
+    <link rel="stylesheet" href="css/hmi-style.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;500;700&display=swap" rel="stylesheet">
+    <!-- Standard Socket.io Client served by Bridge -->
+    <script src="/socket.io/socket.io.js"></script>
+    <style>
+        body,
+        html,
+        #map {
+            margin: 0;
+            padding: 0;
+            height: 100%;
+            width: 100%;
+            overflow: hidden;
+            background-color: #000;
+        }
+
+        #unlock-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.85);
+            backdrop-filter: blur(15px);
+            z-index: 9999;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+        }
+    </style>
+</head>
+
+<body>
+    <div id="map"></div>
+
+
+    <!-- START SYSTEM Overlay -->
+    <div id="unlock-overlay">
+        <button id="start-button" style="
+            padding: 30px 60px;
+            background: #ffffff;
+            color: #000000;
+            font-family: 'Outfit', sans-serif;
+            font-size: 2.5rem;
+            font-weight: 700;
+            border: none;
+            border-radius: 60px;
+            cursor: pointer;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+            transition: transform 0.2s, box-shadow 0.2s;
+        ">
+            START SYSTEM
+        </button>
+        <p
+            style="color: white; font-family: 'Outfit', sans-serif; margin-top: 30px; font-size: 1.3rem; font-weight: 300; opacity: 0.7;">
+            Tap to initialize HMI & Audio
+        </p>
+    </div>
+
+    <script src="js/BatteryManager.js" defer></script>
+    <script src="js/map-logic.js" defer></script>
+
+    <script>
+        const overlay = document.getElementById('unlock-overlay');
+
+        overlay.addEventListener('click', () => {
+            console.log('[HMI] Unlocking Audio & Connecting to Bridge...');
+
+            // Trigger Socket.io connection in map-logic.js
+            if (typeof connectProtoPieSocket === 'function') {
+                connectProtoPieSocket();
+            } else {
+                window.pendingPPConnect = true;
+            }
+
+            overlay.style.display = 'none';
+        });
+
+        // Fetch Google Maps API Key and Config from Bridge
+        window.addEventListener('load', () => {
+            fetch('/config')
+                .then(res => res.json())
+                .then(config => {
+                    console.log('[HMI] Using API Key:', config.apiKey.substring(0, 5) + '...');
+                    const script = document.createElement('script');
+                    script.src = `https://maps.googleapis.com/maps/api/js?key=${config.apiKey}&v=beta&libraries=places,marker,geometry,routes`;
+                    script.defer = true;
+                    script.async = true;
+                    script.onload = () => {
+                        if (typeof initMap === 'function') {
+                            window.GOOGLE_MAPS_MAP_ID = config.mapId;
+                            initMap();
+                        }
+                    };
+                    document.head.appendChild(script);
+                })
+                .catch(err => console.error('[HMI] Config Fetch Failed:', err));
+        });
+    </script>
+</body>
+
+</html>
